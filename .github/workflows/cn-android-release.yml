@@ -1,0 +1,42 @@
+# Dolphin-CN：每周正式版（Android）
+#
+# 构建逻辑全部在 cn-android-build.yml 里，本文件只定义「何时触发」。
+# 触发：每周一 22:00 UTC 的周日 = 北京时间周一 06:00 / 手动（可指定版本号）。
+#
+# 版本号规则（自动生成）：
+#   * 默认按构建日期生成  vYYYY.MM.DD，例如 v2026.11.30
+#   * 同一天重复发布则自动追加序号 v2026.11.30.2、v2026.11.30.3 …
+#   * 手动触发时可传 version 覆盖（如 2026.12.1 或 26.12）
+#   * APK 内部的 versionName/versionCode 仍来自上游 git describe / 提交数，
+#     以保证「新版本能覆盖安装旧版本」，这里不改动上游 gradle 脚本。
+#
+# 产物：正式 Release（非预发布，会标记为 Latest），APK 命名 Dolphin-CN-vYYYY.MM.DD-<sha>.apk。
+
+name: CN Android Release
+
+on:
+  schedule:
+    # 每周一 06:00（北京时间）。UTC 周日 22:00。
+    - cron: '0 22 * * 0'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（留空 = 按日期 YYYY.MM.DD 自动生成，可带不带 v 前缀）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cn-android-release
+  # 正式版不自动取消正在进行的构建，避免把发布打断
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/cn-android-build.yml
+    with:
+      publish_mode: release
+      version: ${{ inputs.version || '' }}
+    secrets: inherit

@@ -1,0 +1,327 @@
+# Dolphin-CN 安卓构建流水线（可复用工作流 / reusable workflow）
+#
+# 这个文件只负责「怎么构建」，不负责「什么时候构建」：
+#   - cn-android-nightly.yml  每天滚动预发布（tag: android-nightly）
+#   - cn-android-release.yml  每周正式版（tag: vYYYY.MM.DD，版本号自动生成）
+#
+# 上游 dolphin-emu 的代码树里没有任何 .github/ 内容，所以本目录下的文件
+# 都是纯新增路径，每天合并上游时不会被覆盖或冲突。请勿改名为上游惯用名。
+#
+# 注意：本文件没有 push 触发（改了这里请手动 dispatch 一次验证）。
+
+name: CN Android Build
+
+on:
+  workflow_call:
+    inputs:
+      publish_mode:
+        description: 'nightly（滚动预发布）或 release（正式版，版本号自动生成）'
+        type: string
+        required: true
+      version:
+        description: '仅 release 生效：自定义版本号，如 2026.11.28；留空按日期自动生成'
+        type: string
+        required: false
+        default: ''
+    outputs:
+      tag:
+        description: 发布使用的标签
+        value: ${{ jobs.build.outputs.tag }}
+      version:
+        description: 发布使用的版本号
+        value: ${{ jobs.build.outputs.version }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  ANDROID_PROJECT: Source/Android
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -Dorg.gradle.daemon=false -Dfile.encoding=UTF-8
+
+jobs:
+  build:
+    name: Build & Publish (${{ inputs.publish_mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+
+    env:
+      # 供 step 的 if 判断用（secrets 不能直接出现在 if 表达式中）
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # 版本号由 git rev-list/describe 计算，必须是完整历史
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        # 不用 android-actions/setup-android@v3：它内部会安装早已下架的 "tools" 包，
+        # 在 runner 自带的新版 cmdline-tools 上会直接失败。改用镜像自带的 SDK。
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "找不到 Android SDK 目录: $SDK_ROOT"; exit 1
+          fi
+          SDKMGR=$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "${SDKMGR:-}" ]; then
+            echo "找不到 sdkmanager，内容如下："; ls -R "$SDK_ROOT/cmdline-tools" || true; exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "SDKMANAGER=$SDKMGR" >> "$GITHUB_ENV"
+          echo "使用 SDK: $SDK_ROOT"
+          echo "使用 sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+
+      - name: Detect required SDK / NDK versions
+        id: vers
+        run: |
+          set -euo pipefail
+          SDK=$(sed -n 's/^[[:space:]]*compileSdk = \([0-9][0-9]*\).*/\1/p' "$ANDROID_PROJECT/app/build.gradle.kts" | head -1)
+          NDK=$(sed -n 's/^[[:space:]]*ndkVersion = "\([^"]*\)".*/\1/p' "$ANDROID_PROJECT/app/build.gradle.kts" | head -1)
+          [ -n "$SDK" ] || { echo "无法从 build.gradle.kts 读取 compileSdk"; exit 1; }
+          echo "sdk=$SDK" >> "$GITHUB_OUTPUT"
+          echo "ndk=$NDK" >> "$GITHUB_OUTPUT"
+          echo "检测到 compileSdk=$SDK, ndkVersion=$NDK"
+
+      - name: Install SDK components
+        run: |
+          set -x
+          SM="$SDKMANAGER"
+          "$SM" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-${{ steps.vers.outputs.sdk }}" || true
+          # NDK 有时只在预览通道里，兜底再试一次
+          "$SM" --sdk_root="$ANDROID_HOME" "ndk;${{ steps.vers.outputs.ndk }}" \
+            || "$SM" --sdk_root="$ANDROID_HOME" --channel=3 "ndk;${{ steps.vers.outputs.ndk }}" \
+            || true
+          # CMake：装 SDK 里可用的最高版本（build.gradle.kts 只要求 3.25.0+）
+          CM=$( { "$SM" --sdk_root="$ANDROID_HOME" --list 2>/dev/null || true; } \
+            | awk -F'|' '/cmake;[0-9]/ {gsub(/ /,"",$1); print $1}' | sort -uV | tail -1 )
+          if [ -n "${CM:-}" ]; then "$SM" --sdk_root="$ANDROID_HOME" "$CM" || true; fi
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
+
+      - name: Resolve version
+        id: ver
+        env:
+          MODE: ${{ inputs.publish_mode }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = "release" ]; then
+            V="${INPUT_VERSION:-$(date -u +%Y.%m.%d)}"
+            V="${V#v}"
+            TAG="v$V"
+            # 同一天重复发布时自动加序号，避免复用已有 tag
+            n=2
+            while git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; do
+              TAG="v$V.$n"
+              n=$((n+1))
+            done
+            TITLE="Dolphin-CN $TAG"
+            PRERELEASE=false
+            MAKE_LATEST=true
+          else
+            V=$(git describe --always --long | sed -E 's/(-0)?-[^-]+$//')
+            TAG="android-nightly"
+            TITLE="Android Nightly"
+            PRERELEASE=true
+            MAKE_LATEST=false
+          fi
+          {
+            echo "version=$V"
+            echo "tag=$TAG"
+            echo "title=$TITLE"
+            echo "prerelease=$PRERELEASE"
+            echo "make_latest=$MAKE_LATEST"
+          } >> "$GITHUB_OUTPUT"
+          echo "版本: $V / 标签: $TAG / 预发布: $PRERELEASE"
+
+      - name: Restore cached fallback signing key
+        if: env.KEYSTORE_B64 == ''
+        uses: actions/cache@v4
+        with:
+          path: .signing
+          key: cn-android-fallback-keystore-v1
+
+      - name: Decode keystore from secrets
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          set -euo pipefail
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cn-release.jks"
+          echo "已使用仓库 Secrets 中的签名密钥"
+
+      - name: Create fallback keystore
+        if: env.KEYSTORE_B64 == '' && hashFiles('.signing/cn-release.jks') == ''
+        run: |
+          set -euo pipefail
+          mkdir -p .signing
+          keytool -genkeypair -v \
+            -keystore .signing/cn-release.jks \
+            -storetype PKCS12 \
+            -storepass dolphin-cn -keypass dolphin-cn \
+            -alias dolphin-cn -keyalg RSA -keysize 2048 -validity 10950 \
+            -dname "CN=Dolphin CN Nightly, O=Dolphin-CN, C=CN"
+          echo "已生成临时签名密钥（缓存复用；配置 Secrets 可换成固定密钥）"
+
+      - name: Export Gradle signing properties
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            KS="$RUNNER_TEMP/cn-release.jks"
+            SP="${KEYSTORE_PASS:-}"; KA="${KEY_ALIAS:-}"; KP="${KEY_PASS:-}"
+          else
+            KS="$PWD/.signing/cn-release.jks"
+            SP="dolphin-cn"; KA="dolphin-cn"; KP="dolphin-cn"
+          fi
+          # 通过 ORG_GRADLE_PROJECT_* 注入，避免口令出现在命令行/日志里
+          {
+            echo "ORG_GRADLE_PROJECT_keystore=$KS"
+            echo "ORG_GRADLE_PROJECT_storepass=$SP"
+            echo "ORG_GRADLE_PROJECT_keyalias=$KA"
+            echo "ORG_GRADLE_PROJECT_keypass=$KP"
+          } >> "$GITHUB_ENV"
+          echo "签名配置就绪: $KS"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          # 关闭 wrapper 校验：仓库里的 Externals/SDL 子模块自带一个非标准的
+          # gradle-wrapper.jar，会被误判为未知文件而使整个 job 失败。
+          validate-wrappers: false
+
+      - name: Build release APK
+        working-directory: ${{ env.ANDROID_PROJECT }}
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Collect APK
+        id: apk
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          MODE: ${{ inputs.publish_mode }}
+        run: |
+          set -euo pipefail
+          cd "$ANDROID_PROJECT"
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          APK=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1 || true)
+          [ -n "$APK" ] || APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+
+          DESCRIBE=$(git describe --always --long | sed -E 's/(-0)?-[^-]+$//')
+          SHA=$(git rev-parse --short HEAD)
+          if [ "$MODE" = "release" ]; then
+            NAME="Dolphin-CN-${TAG}-${SHA}.apk"
+          else
+            NAME="Dolphin-CN-${DESCRIBE}-${SHA}.apk"
+          fi
+
+          if echo "$APK" | grep -q unsigned; then
+            echo "产物未签名，使用 apksigner 补签"
+            BT=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)
+            "$BT/apksigner" sign \
+              --ks "$ORG_GRADLE_PROJECT_keystore" \
+              --ks-pass "pass:$ORG_GRADLE_PROJECT_storepass" \
+              --ks-key-alias "$ORG_GRADLE_PROJECT_keyalias" \
+              --key-pass "pass:$ORG_GRADLE_PROJECT_keypass" \
+              --out "$OUT/$NAME" "$APK"
+          else
+            cp "$APK" "$OUT/$NAME"
+          fi
+          # 固定别名，方便 README / 下载链接指向同一个地址
+          cp "$OUT/$NAME" "$OUT/Dolphin-CN-latest.apk"
+
+          {
+            echo "name=$NAME"
+            echo "describe=$DESCRIBE"
+            echo "sha=$SHA"
+            echo "built_at=$(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "size=$(du -h "$OUT/$NAME" | cut -f1)"
+          } >> "$GITHUB_OUTPUT"
+          ls -lh "$OUT"
+
+      - name: Write release notes
+        env:
+          MODE: ${{ inputs.publish_mode }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          BODY="$RUNNER_TEMP/body.md"
+          {
+            if [ "$MODE" = "release" ]; then
+              echo "## Dolphin-CN $TAG（Android 正式版）"
+            else
+              echo "## Dolphin-CN Android Nightly"
+            fi
+            echo ""
+            echo "- 版本号：\`$TAG\`"
+            echo "- 上游构建号：\`${{ steps.apk.outputs.describe }}\`"
+            echo "- 提交：\`${{ steps.apk.outputs.sha }}\`"
+            echo "- 安装包：\`${{ steps.apk.outputs.name }}\`（${{ steps.apk.outputs.size }}）"
+            echo "- ABI：arm64-v8a、x86_64"
+            echo "- 构建时间(UTC)：${{ steps.apk.outputs.built_at }}"
+            echo ""
+            echo "产物为 release 变体（R8 压缩 + 资源收缩），已使用固定密钥签名。"
+            echo "若提示签名不一致，请先卸载旧版本再安装。"
+            echo ""
+            PREV=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+            if [ -n "$PREV" ]; then
+              echo "<details><summary>自 $PREV 以来的变更（$(git rev-list --count "$PREV"..HEAD) 个提交）</summary>"
+              echo ""
+              git log --no-merges --pretty='- %s' "$PREV"..HEAD | head -30 || true
+              echo ""
+              echo "</details>"
+            else
+              echo "<details><summary>最近 7 天的变更</summary>"
+              echo ""
+              git log --no-merges --pretty='- %s' --since='7 days ago' | head -30 || true
+              echo ""
+              echo "</details>"
+            fi
+          } > "$BODY"
+          echo "--- 发布说明预览 ---"
+          head -20 "$BODY" || true
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dolphin-CN-${{ steps.apk.outputs.sha }}
+          path: ${{ runner.temp }}/out/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.title }}
+          prerelease: ${{ steps.ver.outputs.prerelease }}
+          make_latest: ${{ steps.ver.outputs.make_latest }}
+          fail_on_unmatched_files: true
+          body_path: ${{ runner.temp }}/body.md
+          files: |
+            ${{ runner.temp }}/out/${{ steps.apk.outputs.name }}
+            ${{ runner.temp }}/out/Dolphin-CN-latest.apk

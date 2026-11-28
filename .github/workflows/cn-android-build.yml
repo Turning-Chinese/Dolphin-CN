@@ -146,7 +146,7 @@ jobs:
             PRERELEASE=false
             MAKE_LATEST=true
           else
-            V=$(git describe --always --long | sed -E 's/(-0)?-[^-]+$//')
+            V=$(git rev-list --first-parent --count HEAD)
             TAG="android-nightly"
             TITLE="Android Nightly"
             PRERELEASE=true
@@ -231,12 +231,14 @@ jobs:
           APK=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1 || true)
           [ -n "$APK" ] || APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
 
-          DESCRIBE=$(git describe --always --long | sed -E 's/(-0)?-[^-]+$//')
+          # 与 gradle 里的 versionCode 同源：首个父提交数（本仓库没有上游 tag，
+          # git describe 会退化成裸 sha，所以不用它当构建号）
+          BUILD_ID=$(git rev-list --first-parent --count HEAD)
           SHA=$(git rev-parse --short HEAD)
           if [ "$MODE" = "release" ]; then
             NAME="Dolphin-CN-${TAG}-${SHA}.apk"
           else
-            NAME="Dolphin-CN-${DESCRIBE}-${SHA}.apk"
+            NAME="Dolphin-CN-${BUILD_ID}-${SHA}.apk"
           fi
 
           if echo "$APK" | grep -q unsigned; then
@@ -256,9 +258,10 @@ jobs:
 
           {
             echo "name=$NAME"
-            echo "describe=$DESCRIBE"
+            echo "build_id=$BUILD_ID"
             echo "sha=$SHA"
             echo "built_at=$(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "version_code=$((BUILD_ID * 2 + 1))"
             echo "size=$(du -h "$OUT/$NAME" | cut -f1)"
           } >> "$GITHUB_OUTPUT"
           ls -lh "$OUT"
@@ -278,7 +281,7 @@ jobs:
             fi
             echo ""
             echo "- 版本号：\`$TAG\`"
-            echo "- 上游构建号：\`${{ steps.apk.outputs.describe }}\`"
+            echo "- 构建号：\`${{ steps.apk.outputs.build_id }}\`（versionCode \`${{ steps.apk.outputs.version_code }}\`）"
             echo "- 提交：\`${{ steps.apk.outputs.sha }}\`"
             echo "- 安装包：\`${{ steps.apk.outputs.name }}\`（${{ steps.apk.outputs.size }}）"
             echo "- ABI：arm64-v8a、x86_64"

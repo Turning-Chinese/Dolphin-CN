@@ -1,81 +1,80 @@
-# Dolphin - A GameCube and Wii Emulator
+# Dolphin —— GameCube 与 Wii 模拟器
 
-[Homepage](https://dolphin-emu.org/) | [Project Site](https://github.com/dolphin-emu/dolphin) | [Buildbot](https://dolphin.ci/) | [Forums](https://forums.dolphin-emu.org/) | [Wiki](https://wiki.dolphin-emu.org/) | [GitHub Wiki](https://github.com/dolphin-emu/dolphin/wiki) | [Issue Tracker](https://bugs.dolphin-emu.org/projects/emulator/issues) | [Coding Style](https://github.com/dolphin-emu/dolphin/blob/master/Contributing.md) | [Transifex Page](https://app.transifex.com/dolphinemu/dolphin-emu/dashboard/) | [Analytics](https://mon.dolphin-emu.org/)
+[主页](https://dolphin-emu.org/) | [项目源码](https://github.com/dolphin-emu/dolphin) | [Buildbot](https://dolphin.ci/) | [论坛](https://forums.dolphin-emu.org/) | [Wiki](https://wiki.dolphin-emu.org/) | [GitHub Wiki](https://github.com/dolphin-emu/dolphin/wiki) | [问题追踪](https://bugs.dolphin-emu.org/projects/emulator/issues) | [代码风格](https://github.com/dolphin-emu/dolphin/blob/master/Contributing.md) | [Transifex 翻译页](https://app.transifex.com/dolphinemu/dolphin-emu/dashboard/) | [统计](https://mon.dolphin-emu.org/)
 
-Dolphin is an emulator for running GameCube and Wii games on Windows,
-Linux, macOS, and recent Android devices. It's licensed under the terms
-of the GNU General Public License, version 2 or later (GPLv2+).
+Dolphin 是一款可在 Windows、Linux、macOS 以及较新的 Android 设备上运行
+GameCube 和 Wii 游戏的模拟器。它基于 GNU 通用公共许可证第 2 版及更高版本
+（GPLv2+）的条款发布。
 
-Please read the [FAQ](https://dolphin-emu.org/docs/faq/) before using Dolphin.
+使用 Dolphin 之前，请先阅读[常见问题](https://dolphin-emu.org/docs/faq/)。
 
-## System Requirements
+## 系统需求
 
-### Desktop
+### 桌面端
 
-* OS
-    * Windows (10 1903 or higher).
-    * Linux.
-    * macOS (11.0 Big Sur or higher).
-    * Unix-like systems other than Linux are not officially supported but might work.
-* Processor
-    * A CPU with SSE2 support.
-    * A modern CPU (3 GHz and Dual Core, not older than 2008) is highly recommended.
-* Graphics
-    * A reasonably modern graphics card (Direct3D 11.1 / OpenGL 3.3).
-    * A graphics card that supports Direct3D 11.1 / OpenGL 4.4 is recommended.
+* 操作系统
+    * Windows（10 1903 或更高版本）。
+    * Linux。
+    * macOS（11.0 Big Sur 或更高版本）。
+    * 除 Linux 之外的类 Unix 系统未获官方支持，但可能可以运行。
+* 处理器
+    * 支持 SSE2 的 CPU。
+    * 强烈建议使用较新的 CPU（3 GHz 双核，2008 年之后的产品）。
+* 显卡
+    * 一台较新的显卡（支持 Direct3D 11.1 / OpenGL 3.3）。
+    * 推荐支持 Direct3D 11.1 / OpenGL 4.4 的显卡。
 
 ### Android
 
-* OS
-    * Android (7.0 Nougat or higher).
-* Processor
-    * A processor with support for 64-bit applications (either ARMv8 or x86-64).
-* Graphics
-    * A graphics processor that supports OpenGL ES 3.0 or higher. Performance varies heavily with [driver quality](https://dolphin-emu.org/blog/2013/09/26/dolphin-emulator-and-opengl-drivers-hall-fameshame/).
-    * A graphics processor that supports standard desktop OpenGL features is recommended for best performance.
+* 操作系统
+    * Android（7.0 Nougat 或更高版本）。
+* 处理器
+    * 支持 64 位应用的处理器（ARMv8 或 x86-64）。
+* 显卡
+    * 支持 OpenGL ES 3.0 或更高版本的 GPU。实际性能受[驱动质量](https://dolphin-emu.org/blog/2013/09/26/dolphin-emulator-and-opengl-drivers-hall-fameshame/)影响极大。
+    * 推荐使用支持桌面级标准 OpenGL 特性的 GPU，以获得最佳性能。
 
-Dolphin can only be installed on devices that satisfy the above requirements. Attempting to install on an unsupported device will fail and display an error message.
+Dolphin 只能安装在满足上述要求的设备上。在不支持的设备上尝试安装会失败并提示错误。
 
-## Building
+## 构建
 
-You may find building instructions on the appropriate wiki page for your operating system:
+你可以在对应操作系统的 wiki 页面找到构建说明：
 
 * [Windows](https://github.com/dolphin-emu/dolphin/wiki/Building-for-Windows)
 * [Linux](https://github.com/dolphin-emu/dolphin/wiki/Building-for-Linux)
 * [macOS](https://github.com/dolphin-emu/dolphin/wiki/Building-for-macOS)
-* [Android](#android-specific-instructions) <!-- TODO: Create a "Building for Android" wiki page and link it here -->
-* [OpenBSD](https://github.com/dolphin-emu/dolphin/wiki/Building-for-OpenBSD) (unsupported)
+* [Android](#android-构建说明) <!-- TODO: Create a "Building for Android" wiki page and link it here -->
+* [OpenBSD](https://github.com/dolphin-emu/dolphin/wiki/Building-for-OpenBSD)（不受支持）
 
-Before building, make sure to pull all submodules:
+构建之前，请确保已拉取所有子模块：
 
 ```sh
 git submodule update --init --recursive
 ```
 
-### Android-specific instructions
+### Android 构建说明
 
-These instructions assume familiarity with Android development. If you do not have an
-Android dev environment set up, see [AndroidSetup.md](AndroidSetup.md).
+以下步骤假定你熟悉 Android 开发。如果尚未搭建 Android 开发环境，请参阅
+[AndroidSetup.md](AndroidSetup.md)。
 
-If using Android Studio, import the Gradle project located in `./Source/Android`.
+如果使用 Android Studio，请导入位于 `./Source/Android` 的 Gradle 项目。
 
-Android apps are compiled using a build system called Gradle. Dolphin's native component,
-however, is compiled using CMake. The Gradle script will attempt to run a CMake build
-automatically while building the Java code.
+Android 应用由一个名为 Gradle 的构建系统编译，而 Dolphin 的原生部分则由
+CMake 编译。在编译 Java 代码时，Gradle 脚本会自动尝试执行 CMake 构建。
 
-## Uninstalling
+## 卸载
 
-On Windows, simply remove the extracted directory, unless it was installed with the NSIS installer,
-in which case you can uninstall Dolphin like any other Windows application.
+在 Windows 上，直接删除解压出的目录即可；如果当初是用 NSIS 安装器安装的，
+则可以像卸载其他 Windows 应用一样卸载 Dolphin。
 
-Linux users can run `cat install_manifest.txt | xargs -d '\n' rm` as root from the build directory
-to uninstall Dolphin from their system.
+Linux 用户可以在构建目录下以 root 身份执行 `cat install_manifest.txt | xargs -d '\n' rm`，
+将 Dolphin 从系统中卸载。
 
-macOS users can simply delete Dolphin.app to uninstall it.
+macOS 用户删除 Dolphin.app 即可卸载。
 
-Additionally, you'll want to remove the global user directory if you don't plan on reinstalling Dolphin.
+此外，如果你不打算重新安装 Dolphin，建议一并删除全局用户目录。
 
-## Command Line Usage
+## 命令行用法
 
 ```
 Usage: Dolphin.exe [options]... [FILE]...
@@ -105,17 +104,15 @@ Options:
                         Choose audio emulation from [HLE|LLE]
 ```
 
-Available DSP emulation engines are HLE (High Level Emulation) and
-LLE (Low Level Emulation). HLE is faster but less accurate whereas
-LLE is slower but close to perfect. Note that LLE has two submodes (Interpreter and Recompiler)
-but they cannot be selected from the command line.
+可用的 DSP 模拟引擎有 HLE（高级模拟）和 LLE（低级模拟）。HLE 速度更快但精度较低，
+LLE 速度较慢但接近完美。注意 LLE 有两种子模式（解释器和重编译器），但无法从命令行指定。
 
-Available video backends are "D3D" and "D3D12" (they are only available on Windows), "OGL", and "Vulkan".
-There's also "Null", which will not render anything, and
-"Software Renderer", which uses the CPU for rendering and
-is intended for debugging purposes only.
+可用的视频后端有 "D3D" 和 "D3D12"（仅 Windows 可用）、"OGL" 和 "Vulkan"。
+此外还有 "Null"（不渲染任何内容）和 "Software Renderer"（用 CPU 渲染，
+仅供调试目的使用）。
 
-## DolphinTool Usage
+## DolphinTool 用法
+
 ```
 usage: dolphin-tool COMMAND -h
 

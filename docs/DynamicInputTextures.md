@@ -1,68 +1,68 @@
-# Dolphin Dynamic Input Textures Specification (v1)
+# Dolphin 动态输入纹理规范（v1）
 
-## Format
-Dynamic Input Textures are generated textures based on a user's input formed from a group of png files and json files.
+## 格式
+动态输入纹理是根据用户输入生成的纹理，由一组 png 文件和 json 文件构成。
 
 ```
-\__ Dolphin User Directory
-    \__ Load (Directory)
-        \__ DynamicInputTextures (Directory)
-            \__ FOLDER (Directory)
-                \__ PNG and JSON GO HERE
+\__ Dolphin 用户目录
+    \__ Load（目录）
+        \__ DynamicInputTextures（目录）
+            \__ FOLDER（目录）
+                \__ PNG 与 JSON 文件放在这里
 ```
 
-``FOLDER`` can be one or multiple directories which are named after:
-* a complete Game ID (e.g. ``SMNE01`` for "New Super Mario Bros. Wii (NTSC)")
-* one without a region (e.g. ``SMN`` for "New Super Mario Bros. Wii (All regions)").
-* Any folder name but with an empty ``<GAMEID>.txt`` underneath it
+``FOLDER`` 可以是一个或多个目录，命名方式为：
+* 完整的游戏 ID（例如 ``SMNE01``，对应「New Super Mario Bros. Wii (NTSC)」）
+* 不带区域信息的 ID（例如 ``SMN``，对应「New Super Mario Bros. Wii（全部区域）」）
+* 任意文件夹名，但需在其中放一个空的 ``<GAMEID>.txt``
 
-## How to enable
+## 如何启用
 
-Place the files in the format above and ensure that "Load Custom Textures" is enabled under the advanced tab of the graphics settings.
+按上述格式放置文件，并确保在图形设置的高级选项卡中启用了「加载自定义纹理」。
 
-### PNG files
+### PNG 文件
 
-At a minimum two images are required to support the generation and any number of 'button' images.  These need to be in PNG format.
+至少需要两张图片才能支持生成（一张底图 + 按键图），外加任意数量的「按键」图片。这些图片必须是 PNG 格式。
 
-### JSON files
+### JSON 文件
 
-You need at least a single json file that describes the generation parameters.  You may have multiple JSON files if you prefer that from an organizational standpoint.
+至少需要一个 json 文件来描述生成参数。如果你出于组织管理的考虑，也可以拆成多个 JSON 文件。
 
-#### Possible fields in the JSON for a texture
+#### 纹理 JSON 中可用的字段
 
-In each json, one or more generated textures can be specified.  Each of those textures can have the following fields:
+在每个 json 中，可以指定一个或多个待生成的纹理。每个纹理可包含以下字段：
 
-|Identifier               |Required | Since |
-|-------------------------|---------|-------|
-|``image``                | **Yes** | v1    |
-|``emulated_controls``    | **Yes** | v1    |
-|``host_controls``        | No      | v1    |
+| 标识符                    | 是否必需 | 起始版本 |
+|--------------------------|---------|---------|
+|``image``                 | **是**  | v1      |
+|``emulated_controls``     | **是**  | v1      |
+|``host_controls``         | 否      | v1      |
 
-*image* - the image that has the input buttons you wish to replace, can be upscaled/redrawn if desired.
+*image* —— 包含你要替换的输入按键的图片，可以根据需要放大或重绘。
 
-*emulated_controls* - a map of emulated devices (ex: ``Wiimote1``, ``GCPad2``) each with their own section of emulated buttons that map to an array of "regions".  Each region is a rectangle defined as a json array of four entries.  The rectangle bounds are offsets into the image where the replacement occurs (left-coordinate, top-coordinate, right-coordinate, bottom-coordinate).
+*emulated_controls* —— 一个「被模拟设备」（例如 ``Wiimote1``、``GCPad2``）的映射，每个设备各自有一段被模拟按键的定义，这些按键映射到一组「区域」。每个区域是一个矩形，用包含四个元素的 json 数组表示。矩形边界是相对于图片的偏移量，表示替换发生的位置（左坐标、上坐标、右坐标、下坐标）。
 
-*host_controls* - a map of devices (ex: ``DInput/0/Keyboard Mouse``, ``XInput/1/Gamepad``, or blank for wildcard) each with their own section of host buttons (keyboard or gamepad values) that each map to an image. This image will act as a replacement in the original image if this key is mapped to one of the buttons under the ``emulated_controls`` section.  Required if ``default_host_controls`` is not defined in the global section.
+*host_controls* —— 一个「设备」（例如 ``DInput/0/Keyboard Mouse``、``XInput/1/Gamepad``，或留空表示通配）的映射，每个设备各自有一组实体按键（键盘或手柄取值），各自映射到一张图片。当某个按键被映射到 ``emulated_controls`` 段落中的某个按键时，这张图片就会替换到原图中。如果在全局段落中未定义 ``default_host_controls``，则此字段为必需。
 
-#### Global fields in the JSON applied to all textures
+#### JSON 中应用于所有纹理的全局字段
 
-The following fields apply to all textures in the json file:
+以下字段作用于该 json 文件中的所有纹理：
 
-|Identifier               | Since |
-|-------------------------|-------|
-|``generated_folder_name``| v1    |
-|``preserve_aspect_ratio``| v1    |
-|``default_host_controls``| v1    |
+| 标识符                    | 起始版本 |
+|--------------------------|---------|
+|``generated_folder_name`` | v1      |
+|``preserve_aspect_ratio`` | v1      |
+|``default_host_controls`` | v1      |
 
-*generated_folder_name* - the folder name that the textures will be generated into.  Optional, defaults to '<gameid>_Generated'
+*generated_folder_name* —— 纹理生成到的文件夹名。可选，默认为 `<gameid>_Generated`
 
-*preserve_aspect_ratio* - will preserve the aspect ratio when replacing the colored boxes with the image.  Optional, defaults to on
+*preserve_aspect_ratio* —— 用图片替换彩色方块时是否保持宽高比。可选，默认开启
 
-*default_host_controls* - a default map of devices to a map of host controls (keyboard or gamepad values) that each maps to an image.
+*default_host_controls* —— 默认的设备映射，每个设备映射到一组实体按键（键盘或手柄取值），各自对应一张图片。
 
-#### Examples
+#### 示例
 
-Here's an example of generating a single image with the "A" and "B" Wiimote1 buttons replaced to either keyboard buttons or gamepad buttons depending on the user device and the input mapped:
+下面这个例子生成单张图片：把 Wiimote1 的「A」和「B」按键替换成键盘按键或手柄按键，具体取决于用户使用的设备和所映射的输入：
 
 ```js
 {
@@ -100,7 +100,7 @@ Here's an example of generating a single image with the "A" and "B" Wiimote1 but
 }
 ```
 
-As an example, you are writing a pack for a single-player game.  You may want to provide DS4 controller icons but not care what device the user is using.  You can use a wildcard for that:
+再举个例子：你在为一个单人游戏制作资源包，想提供 DS4 手柄图标，但不关心用户实际用什么设备。这时可以用通配符：
 
 ```js
 {
@@ -133,7 +133,7 @@ As an example, you are writing a pack for a single-player game.  You may want to
 }
 ```
 
-Here's an example of generating multiple images but using defaults from the global section except for one texture:
+下面这个例子生成多张图片，除其中一个纹理外，其余都使用全局段落中的默认值：
 
 ```js
 {

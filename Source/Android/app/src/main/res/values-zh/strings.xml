@@ -186,7 +186,6 @@
     <string name="download_failed">无法从任天堂下载更新文件。请检查你的互联网连接然后重试。</string>
     <string name="import_failed">无法安装更新到 Wii 系统存储。请参考日志获取更多信息。</string>
     <string name="update_cancelled">更新已被取消。强烈建议你完成更新，以避免不一致的系统软件版本。</string>
-    <string name="update_cancelling">请等待更新取消。</string>
     <string name="update_success_title">更新已完成</string>
     <string name="update_failed_title">更新失败</string>
     <string name="update_cancelled_title">更新已取消</string>
@@ -529,6 +528,8 @@
     <string name="wii_save_import_corruped_source">导入存档文件失败。给定的文件似乎已损坏或不是有效的 Wii 存档。</string>
     <string name="wii_save_import_title_missing">导入存档文件失败。请运行一次游戏，然后重试。</string>
     <string name="nand_import_warning">将新 NAND 合并入当前 NAND 将会覆盖所有现有的频道与存档。此过程不可逆，建议您对两份 NAND 都进行备份。确定继续？</string>
+    <string name="nand_import_loading">正在加载 NAND…</string>
+    <string name="nand_import_extracting">正在提取 NAND…</string>
     <string name="system_menu_not_installed_title">未安装</string>
     <string name="system_menu_not_installed_message">尚未安装 Wii 菜单。是否现在安装？\n\n将从互联网下载约 110 MiB 的数据。建议使用 Wi-Fi 连接。</string>
 
